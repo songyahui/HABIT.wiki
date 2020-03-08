@@ -3,161 +3,225 @@ Welcome to the HABIT wiki! Here is the library for programming with HABIT!
 ```haskell
 module MicroBit where
 
+--------------------------------------------------------------
+-----Abstraction of Signal------------------------------------
+-----Signal is a functor, Applicative, and Monad--------------
+--------------------------------------------------------------
+
+data Sig a = Sig a
+
+instance Functor Sig where
+    fmap fun (Sig a) = Sig $ fun a
+
+instance Applicative Sig where
+    pure a = Sig a
+    (<*>) (Sig fun) (Sig a) = (Sig $ fun a)
+
+instance Monad Sig where
+    return a = Sig a  
+    (>>=) (Sig a) fun = (fun a) 
+    (>>) (Sig a) (Sig b) = (Sig b)
+
+----------------------------------------------------
+-- I do not know if we need to assume a same clock--
+----------------------------------------------------
+
+class (Monad signal) => Signal signal  where
+-----------------------------
+-----Temporal Operators------
+-----------------------------
+    (@>)  :: a -> signal a -> signal a -- followed by
+    pre   :: signal a -> signal a
+    when  ::  signal Bool -> signal a ->signal a
+    -- current :: signal a -> signal a 
+-----------------------------
+------  Combinators   -------
+-----------------------------
+    fold  :: (a -> b -> b) -> b -> signal a -> signal b
+    filter:: (a -> Bool) -> signal a -> signal a -- similar to when
+    map :: (a -> b ) -> signal a  -> signal b
+    map_2 :: (a -> b -> c) -> signal a -> signal b -> signal c
+    map_3 :: (a -> b -> c ->d) -> signal a -> signal b -> signal c -> signal d
+    map_4 :: (a -> b -> c ->d -> e) -> signal a -> signal b -> signal c -> signal d -> signal e
+    map_5 :: (a -> b -> c ->d -> e->f) -> signal a -> signal b -> signal c -> signal d -> signal e -> signal f
+
+--------------------------------------------------------------
+--------------- Assertion ------------------------------------
+--------------------------------------------------------------
+    (.=) :: Eq a => signal a -> a -> Bool
+    (.<) :: Eq a => signal a -> a -> Bool
+    (.>) :: Eq a => signal a -> a -> Bool
+
+
+instance Signal Sig where
+    (@>) init rest = rest
+    pre a = a
+    when b a  =  a
+    -- current a = a
+    fold fun b (Sig a) = Sig (fun a b)
+    filter fun a = a
+    map fun (Sig a) =  Sig (fun a )
+    map_2 fun (Sig a) (Sig b) =  Sig (fun a b)
+    map_3 fun (Sig a) (Sig b) (Sig c) =  Sig (fun a b c)
+    map_4 fun (Sig a) (Sig b) (Sig c) (Sig d) = Sig (fun a b c d)
+    map_5 fun (Sig a) (Sig b) (Sig c) (Sig d) (Sig e) = Sig (fun a b c d e )
+
+    (.=) a1 a2 =  True
+    (.>) a1 a2 =  True
+    (.<) a1 a2 =  True
+    
+
+--------------------------------------------------------------
+-------- Abstractions of a MicroBit Devices ------------------
+--------------------------------------------------------------
+
 type MicroBit = IO ()
 
-type Posix = Int
+par  :: [MicroBit] -> MicroBit
+par a = a!! 0
 
-data Cmd msg = Cmd msg | CmdNone
+data ICON = SmallDiamond | Diamond | Yes | No
 
-data Sub msg = Sub msg | SubNone
+type Pattern = [String]
 
-data Generator a = Generator a
+plot :: Sig (Int, Int) -> Sig Bool -> MicroBit
+plot b s = return ()
 
-sandbox :: model -> (model -> IO ()) -> (msg -> model -> model) -> IO ()
+showNum :: Sig Int -> MicroBit
+showNum n = return ()
 
-element :: ( model, Cmd msg ) -> (model -> IO ()) -> (msg -> model -> ( model, Cmd msg )) -> (model -> Sub msg) -> IO ()
+showStr :: Sig String -> MicroBit
+showStr str = return ()
 
-(@>) :: (model->f) -> f -> ()
+showLED :: Sig Pattern -> MicroBit
+showLED p = return ()
 
-(<^>) :: model -> [()] -> model
+showIcon :: Sig ICON -> MicroBit
+showIcon i = return ()
 
-(#) :: model -> (model->f)  -> f
+clear :: MicroBit
+clear = return ()
 
---------------
--- Random
--------------
+pause :: Int -> MicroBit
+pause num = return ()
 
-generate :: (a -> msg) -> Generator a -> Cmd msg
+radio_sendStr :: Sig String -> MicroBit
+radio_sendStr str = return ()
 
-readSensor :: (a -> msg) -> Generator a -> Cmd msg
+radio_setGroup :: Sig Int -> MicroBit
+radio_setGroup num = return ()
 
---------------
--- Radio
--------------
+------------------------------------------------------------
+--------------- Gesture Signals ----------------------------
+------------------------------------------------------------
+shake :: Sig Bool
+shake = Sig True
 
-expectString :: (a -> msg) -> a -> msg 
+logoUp :: Sig Bool
+logoUp = Sig True
 
---------------
------Time
---------------
+logoDown :: Sig Bool
+logoDown = Sig True
 
-every :: Int -> (Posix -> msg) -> Sub msg
+screenUp :: Sig Bool
+screenUp = Sig True
 
---------------------------------------------
+screenDown :: Sig Bool
+screenDown = Sig True
 
-data Icon = String
+tiltLeft :: Sig Bool
+tiltLeft = Sig True
 
-data IconNames = SmallDiamond | Diamond | Yes | No | NoPattern
+tiltRight :: Sig Bool
+tiltRight = Sig True
 
-data Dimension = X | Y | Z | Strangth
+freeFall :: Sig Bool
+freeFall = Sig True
 
-type Sprite = (Int, Int)
+threeG :: Sig Bool
+threeG = Sig True
 
-type Score = Int
+sixG :: Sig Bool
+sixG = Sig True
 
---------------------------------------------
+eightG :: Sig Bool
+eightG = Sig True
 
-microbit :: [MicroBit] -> MicroBit
+--------------------------------------------------------------
+--------------- Button/Pin Listeners -------------------------
+--------------------------------------------------------------
 
-onStart :: [MicroBit] -> MicroBit
+data Opration = IsPressed | IsReleased
 
-forever ::[ msg] -> [MicroBit] -> MicroBit
+pin0 :: Opration -> Sig Bool
+pin0 op = Sig True
 
------------------------------------
--------- MicroBit Input Device ----------
+pin1 :: Opration -> Sig Bool
+pin1 op = Sig True
 
-leds:: [ msg] -> [MicroBit] -> MicroBit
+pin2 :: Opration -> Sig Bool
+pin2 op = Sig True
 
-pin0 ::[ msg] -> [MicroBit] -> MicroBit
+buttonA :: Opration -> Sig Bool
+buttonA op = Sig True
 
-pin1 ::[ msg] -> [MicroBit] -> MicroBit
+buttonB :: Opration -> Sig Bool
+buttonB op = Sig True
 
-pin2 ::[ msg] -> [MicroBit] -> MicroBit
+buttonAB :: Opration -> Sig Bool
+buttonAB op = Sig True
 
-buttonA ::[ msg] -> [MicroBit] -> MicroBit
+--------------------------------------------------------------
+--------------- RADIO receive Listeners ----------------------
+--------------------------------------------------------------
 
-buttonB ::[ msg] -> [MicroBit] -> MicroBit
+onReceivedString :: Sig String
+onReceivedString = Sig "True"
 
-buttonAB ::[ msg] -> [MicroBit] -> MicroBit
+--------------------------------------------------------------
+--------------- sensor ----------------------
+--------------------------------------------------------------
 
-gesture ::[ msg] -> [MicroBit] -> MicroBit
+lightLevel :: Sig Int
+lightLevel = Sig 0
 
-radio ::[ msg] -> [MicroBit] -> MicroBit
+data Dimension = Strength | X | Y | Z
 
------------------------------------
--------- MicroBit Event -----------
+magneticForce :: Dimension -> Sig Int
+magneticForce a = Sig 0
 
-onReceivedString :: (String -> msg) ->  msg
+_abs :: Int -> Int
+_abs a = a
 
-onShake :: msg ->  msg
+--------------------------------------------------------------
+--------------- Game ----------------------
+--------------------------------------------------------------
+type Sprite =  (Int, Int)
 
-onLogoDown :: msg ->  msg
+type LedSprite = [Sprite]
 
-onPressed :: msg ->  msg
+showLedSprite :: Sig LedSprite -> MicroBit
+showLedSprite li = return ()
 
-onReleased :: msg ->  msg
+--------------------------------------------------------------
+----- Preliminaries for randomness ---------------------------
+--------------------------------------------------------------
 
--------------------------------------------
+randomRange :: Int -> Int -> Int
+randomRange a b = 0 
 
------------------------------------
--------- MicroBit IO -----------
+randomBoolean :: Bool
+randomBoolean = True
 
-showLeds :: String -> MicroBit
+everySec :: Sig Bool
+everySec = Sig True
 
-showstring :: String -> MicroBit
+millisec :: Int -> Sig Bool
+millisec t = Sig True
 
-shownumber :: Int -> MicroBit
+main = print 0
 
-plot :: Int -> Int -> MicroBit
-
-showicon :: IconNames -> MicroBit
-
-setGroup :: Int -> MicroBit
-
-sendString :: String -> MicroBit
-
-gameOver ::  MicroBit
-
-continue ::  MicroBit
-
-clearScreen ::  MicroBit
-
-addScore :: Int  -> MicroBit
-
-ifOnEdgeBounce ::  MicroBit
-
-stopAnimation::  MicroBit
-
------------------------------------
--------- MicroBit Input -----------
-
-lightLevel :: Generator Int
-
--------------------------------------
-
------------------------------------
--------- MicroBit Game -----------
-type Game_LedSprite = [(Int, Int)]
-
-runningTime ::Int
-
-spritemove:: Int -> MicroBit 
-
------------------------------------
--------- MicroBit Math -----------
-
-randomRange ::Int -> Int -> Generator Int 
-
-randomBoolean :: Generator Bool
-
-fromInt :: Int -> String 
-
-math_abs :: Float -> Int 
-
-math_max :: Int -> Int -> Int
-
-magneticForce :: Dimension -> Float
-
-emptyLeds :: String
+assert :: a -> b -> b
+assert a b = b
 
 ```
